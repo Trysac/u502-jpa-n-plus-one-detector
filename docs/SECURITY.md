@@ -19,7 +19,7 @@ Not defended:
 - **Malicious callers of the test API**: the library does not authenticate or sandbox the action passed to `run`.
 - **Production use**: the library is for tests; it does not guard a running service.
 
-Supply chain: the dependencies are Hibernate ORM, H2 and the Jakarta Persistence API, pinned in `pom.xml`. Dependency vulnerability scanning and secret scanning are described in the build gates, which are not reproduced here.
+Supply chain: the library depends on Hibernate ORM and the Jakarta Persistence API, pinned in `pom.xml`. H2 is used only by the tests and is not passed on to consumers. Dependency vulnerability scanning and secret scanning are described in the build gates, which are not reproduced here.
 
 ## Publishing
 

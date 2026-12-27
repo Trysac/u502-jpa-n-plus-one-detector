@@ -16,7 +16,7 @@ cd u502-jpa-n-plus-one-detector
 mvn install
 ```
 
-Then depend on `io.github.trysac:jpa-n-plus-one-detector:0.1.0` with test scope. It requires Java 21 or later and Hibernate ORM 7.1 or later on the classpath. The library's compile-time dependencies are Hibernate Core, H2 and the Jakarta Persistence API, all declared in its `pom.xml`; add `hibernate-core` and `jakarta.persistence-api` to your own project as well, and `h2` if you use the example below.
+Then depend on `io.github.trysac:jpa-n-plus-one-detector:0.1.0` with test scope. It requires Java 21 or later and Hibernate ORM 7.1 or later on the classpath. The library's compile-time dependencies are Hibernate Core and the Jakarta Persistence API, both declared in its `pom.xml`; add `hibernate-core` and `jakarta.persistence-api` to your own project as well, and `h2` if you use the example below (H2 is only a test dependency of this library).
 
 ## Usage
 

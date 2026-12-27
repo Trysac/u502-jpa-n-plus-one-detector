@@ -1,53 +1,69 @@
 # jpa-n-plus-one-detector
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Trysac/u502-jpa-n-plus-one-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/u502-jpa-n-plus-one-detector/actions/workflows/ci.yml)
+Detects JPA and Hibernate N+1 queries in tests and fails the build with the entity, the association and the line that caused them.
 
-Detects JPA and Hibernate N+1 queries in tests and fails the build with the entity, the association and the line that caused them
+## The problem
 
-## Problem
-
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+An N+1 query passes every functional test and only hurts with real data. This library counts the statements that a block of test code sends through Hibernate, groups the repeated selects and reports the first frame outside Hibernate and the JDK that caused them.
 
 ## Install
 
-Maven coordinates `io.github.trysac:jpa-n-plus-one-detector`. Until it is published to Maven Central, build
-it from a release tag with `mvn install`, then declare:
+The package is not published. Install it from the repository:
 
-```xml
-<dependency>
-  <groupId>io.github.trysac</groupId>
-  <artifactId>jpa-n-plus-one-detector</artifactId>
-  <version>0.1.0</version>
-</dependency>
+```
+git clone https://github.com/Trysac/u502-jpa-n-plus-one-detector
+cd u502-jpa-n-plus-one-detector
+mvn install
 ```
 
-Requires Java 21 or newer. No dependencies outside the standard library.
+Then depend on `io.github.trysac:jpa-n-plus-one-detector:0.1.0` with test scope. It requires Hibernate ORM 7.1 or later, Java 21 or later, and has no other runtime dependency beyond the standard library.
 
 ## Usage
 
 ```java
-import io.github.trysac.jpa_n_plus_one_detector.Text;
-
-// normalize trims surrounding whitespace and lower-cases the text.
-String name = Text.normalize("  Hello World "); // "hello world"
-
-// Blank input is rejected explicitly instead of returning an empty string.
-Text.normalize("   "); // throws BlankInputException ("input is blank")
+Map<String, Object> settings = new HashMap<>();
+NPlusOneDetector detector = NPlusOneDetector.attach(settings).withThreshold(3).ignoring("audit_log");
+// build the SessionFactory from these settings, then in a test:
+detector.assertNoNPlusOne(() -> service.loadAuthorsWithBooks());
 ```
 
-## Documentation
+## Public API
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+- `NPlusOneDetector.attach(settings)` registers a Hibernate `StatementInspector` in the settings map. An inspector already present is chained; a non-instance value throws `NPlusOneException` with code `unsupported_inspector`.
+- `withThreshold(int)` sets the number of repeated selects that makes a finding. The default is 2. A value below 2 throws `NPlusOneException` with code `invalid_threshold`.
+- `ignoring(String...)` leaves out findings on the named tables; names compare without case.
+- `run(Runnable)` returns an `NPlusOneReport` with `findings()`, `statementCount()` and `truncated()`. Each `Finding` has `sql()`, `table()`, `count()` and `location()`. Exceptions from the action propagate unchanged.
+- `assertNoNPlusOne(Runnable)` throws `AssertionError` whose message starts with `N+1 detected: `.
+- `SqlNormalizer.normalize(String)` masks string and number literals with `?` and collapses IN lists to `in (?)`. It throws `NPlusOneException` with code `sql_too_long` above 100000 characters.
+
+## Limits
+
+- Statements are captured only on the thread that calls `run`.
+- At most 10000 statements are kept per run; beyond that the report is marked `truncated`.
+- Only statements beginning with `select` can become findings.
+- Each finding location is the first stack frame outside `org.hibernate.`, `java.`, `jdk.` and the detector itself.
+
+## Why not a query-count assertion
+
+The specification does not name a best-known alternative, so no comparison is made here.
+
+## Out of scope
+
+Production monitoring, other JPA providers, automatic fixes and second-level cache analysis.
 
 ## How to verify
 
-Run `make ci` from the repository root. It runs the same gate as the factory and CI, and it must pass before a pull request.
+```
+mvn test
+java scripts/Check.java
+```
+
+The tests run a real Hibernate session on an H2 in-memory database; no network is used.
+
+## Security
+
+See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## License
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+MIT.

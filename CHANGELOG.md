@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Add `NPlusOneDetector`, `NPlusOneReport`, `Finding` and `SqlNormalizer` to detect Hibernate N+1 queries in tests.
 - Initial project structure from the factory utility template.

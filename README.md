@@ -32,7 +32,7 @@ import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 
 public class NPlusOneExample {
 
-  @Entity
+  @Entity(name = "Author")
   static class Author {
     @Id long id;
     String name;

@@ -16,16 +16,52 @@ cd u502-jpa-n-plus-one-detector
 mvn install
 ```
 
-Then depend on `io.github.trysac:jpa-n-plus-one-detector:0.1.0` with test scope. It requires Hibernate ORM 7.1 or later, Java 21 or later, and has no other runtime dependency beyond the standard library.
+Then depend on `io.github.trysac:jpa-n-plus-one-detector:0.1.0` with test scope. It requires Java 21 or later and Hibernate ORM 7.1 or later on the classpath. The library's compile-time dependencies are Hibernate Core, H2 and the Jakarta Persistence API, all declared in its `pom.xml`; add `hibernate-core` and `jakarta.persistence-api` to your own project as well, and `h2` if you use the example below.
 
 ## Usage
 
 ```java
-Map<String, Object> settings = new HashMap<>();
-NPlusOneDetector detector = NPlusOneDetector.attach(settings).withThreshold(3).ignoring("audit_log");
-// build the SessionFactory from these settings, then in a test:
-detector.assertNoNPlusOne(() -> service.loadAuthorsWithBooks());
+import io.github.trysac.jpa_n_plus_one_detector.NPlusOneDetector;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import java.util.HashMap;
+import java.util.Map;
+import org.hibernate.SessionFactory;
+import org.hibernate.boot.MetadataSources;
+import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
+
+public class NPlusOneExample {
+
+  @Entity
+  static class Author {
+    @Id long id;
+    String name;
+  }
+
+  public static void main(String[] args) {
+    Map<String, Object> settings = new HashMap<>();
+    settings.put("jakarta.persistence.jdbc.url", "jdbc:h2:mem:example;DB_CLOSE_DELAY=-1");
+    settings.put("jakarta.persistence.jdbc.user", "sa");
+    settings.put("hibernate.hbm2ddl.auto", "create-drop");
+    NPlusOneDetector detector =
+        NPlusOneDetector.attach(settings).withThreshold(3).ignoring("audit_log");
+    try (SessionFactory factory =
+        new MetadataSources(new StandardServiceRegistryBuilder().applySettings(settings).build())
+            .addAnnotatedClass(Author.class)
+            .buildMetadata()
+            .buildSessionFactory()) {
+      detector.assertNoNPlusOne(
+          () -> {
+            try (var session = factory.openSession()) {
+              session.createQuery("select a from Author a", Author.class).getResultList();
+            }
+          });
+    }
+  }
+}
 ```
+
+Replace the body of the action with the code under test; `assertNoNPlusOne` throws `AssertionError` when a select repeats at least the threshold number of times.
 
 ## Public API
 
@@ -45,7 +81,7 @@ detector.assertNoNPlusOne(() -> service.loadAuthorsWithBooks());
 
 ## Why not a query-count assertion
 
-The specification does not name a best-known alternative, so no comparison is made here.
+A plain total of statements also counts unrelated queries. This library groups selects by their normalized SQL and reports only the groups that repeat, with the place in the code that caused them. No other approach is compared here.
 
 ## Out of scope
 
